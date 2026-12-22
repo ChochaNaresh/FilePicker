@@ -339,3 +339,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+---
+
+Built by [Naresh Chocha](https://nareshchocha.com), Android and Flutter engineer.
