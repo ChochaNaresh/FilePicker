@@ -1,32 +1,32 @@
 [versions]
-agp = "9.2.1"
+agp = "9.5.3"
 mavenPublish = "0.37.0"
-kotlin = "2.3.21"
-detekt = "2.0.0-alpha.5"
-spotless = "8.7.0"
+kotlin = "2.5.0"
+detekt = "2.0.0-alpha.8"
+spotless = "8.12.0"
 # core
 core-splashscreen = "1.2.0"
 
 # datastore
-datastore = "1.1.7"
+datastore = "1.3.0"
 
 # compose
-activityCompose = "1.13.0"
-composeBom = "2026.06.00"
+activityCompose = "1.13.1"
+composeBom = "2026.12.00"
 
 # landscapist
-landscapistBom = "2.10.0"
+landscapistBom = "2.13.2"
 
 # ads
-adsMobileSdk = "1.2.1"
-liftoffAdapter = "7.7.4.2"
+adsMobileSdk = "1.7.0"
+liftoffAdapter = "7.8.1.0"
 userMessagingPlatform = "4.0.0"
 
 # lifecycle
-lifecycleProcess = "2.11.0"
+lifecycleProcess = "2.11.1"
 
 # fragment
-fragment = "1.8.9"
+fragment = "1.9.2"
 
 [libraries]
 # core

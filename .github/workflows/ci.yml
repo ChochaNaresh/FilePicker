@@ -9,107 +9,101 @@ on:
     branches: [main, master]
 
 permissions:
-  contents: write  # Required to create GitHub Releases
+  contents: read
+
+# A new push to a pull request cancels its older run. Branch and tag runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: Code Style & Formatting
+  build:
+    name: Check, Test & Build
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
-
-      - name: Cache Gradle
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
+          cache: 'gradle'
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Keep this as its own step before the build: compiling triggers spotlessApply,
+      # which would fix formatting problems before spotlessCheck can report them.
       - name: Run checks
-        run: ./gradlew filepickerlibrary:spotlessCheck detekt
+        run: ./gradlew filepickerlibrary:spotlessCheck detekt --build-cache
 
       - name: Upload Detekt HTML report
-        uses: actions/upload-artifact@v4
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
-            name: detekt-html-report
-            path: | 
-              **/build/reports/detekt/detekt.html
-  build:
-    name: Build & Test
-    needs: check
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Cache Gradle
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
-
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
+          name: detekt-html-report
+          path: '**/build/reports/detekt/*.html'
+          if-no-files-found: ignore
 
       - name: Run unit tests
-        run: ./gradlew filepickerlibrary:testDebugUnitTest
+        run: ./gradlew filepickerlibrary:testDebugUnitTest --build-cache
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: '**/build/test-results/testDebugUnitTest/'
+          if-no-files-found: ignore  # The library has no unit tests yet
 
       - name: Build library
-        run: ./gradlew filepickerlibrary:build
+        run: ./gradlew filepickerlibrary:build --build-cache
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-artifacts
-          path: |
-            **/build/outputs/aar/*.aar
-            **/build/libs/*.jar
+          path: filepickerlibrary/build/outputs/aar/*.aar
+          if-no-files-found: error
+
+      # Hands the compiled output to the publish job so it does not compile again.
+      - name: Share Gradle build cache with publish
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-build-cache
+          path: ~/.gradle/caches/build-cache-1
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   publish:
     name: Publish Release
     needs: build
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write  # Required to create GitHub Releases
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: 'gradle'
+
+      - name: Restore Gradle build cache from build job
+        uses: actions/download-artifact@v8
+        with:
+          name: gradle-build-cache
+          path: ~/.gradle/caches/build-cache-1
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -147,6 +141,7 @@ jobs:
           done
           exit $missing
 
+      # detekt is skipped here because the build job already ran it.
       # The signing key is passed in memory from repository secrets.
       # Never commit a key file or credentials to the repository.
       - name: Publish to Maven Central
@@ -155,10 +150,10 @@ jobs:
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew filepickerlibrary:publishAllPublicationsToMavenCentral --no-configuration-cache -PVERSION_NAME=${{ env.VERSION_NAME }}
+        run: ./gradlew filepickerlibrary:publishAllPublicationsToMavenCentral -x filepickerlibrary:detekt --build-cache --no-configuration-cache -PVERSION_NAME=${{ env.VERSION_NAME }}
 
       - name: Upload GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ github.ref_name }}
@@ -169,6 +164,5 @@ jobs:
             This release was automatically published from CI.
           draft: false
           prerelease: ${{ steps.release_type.outputs.release_stage != 'stable' }}
-          files: |
-            **/build/outputs/aar/*.aar
-            **/build/libs/*.jar
+          files: filepickerlibrary/build/outputs/aar/*.aar
+          fail_on_unmatched_files: true

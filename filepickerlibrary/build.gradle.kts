@@ -10,7 +10,12 @@ val versionName = project.findProperty("VERSION_NAME") as String? ?: "0.0.1"
 
 android {
     namespace = AppConfig.Library.NAMESPACE
-    compileSdk = Versions.COMPILE_SDK
+    compileSdk {
+        version =
+            release(Versions.COMPILE_SDK) {
+                minorApiLevel = Versions.COMPILE_SDK_MINOR
+            }
+    }
 
     defaultConfig {
         minSdk = Versions.MIN_SDK

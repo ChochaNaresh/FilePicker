@@ -41,9 +41,33 @@ fun adProperty(
         ?: System.getenv(key)
         ?: fallback
 
+// Google's public sample AdMob IDs: https://developers.google.com/admob/android/test-ads
+val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+val testInterstitialAdUnitId = "ca-app-pub-3940256099942544/1033173712"
+val testAppOpenAdUnitId = "ca-app-pub-3940256099942544/9257395921"
+
+fun com.android.build.api.dsl.ApplicationBuildType.setAdMobIds(
+    appId: String,
+    bannerId: String,
+    interstitialId: String,
+    appOpenId: String
+) {
+    manifestPlaceholders["ADMOB_APP_ID"] = appId
+    buildConfigField("String", "ADMOB_APP_ID", "\"$appId\"")
+    buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$bannerId\"")
+    buildConfigField("String", "ADMOB_INTERSTITIAL_AD_UNIT_ID", "\"$interstitialId\"")
+    buildConfigField("String", "ADMOB_APP_OPEN_AD_UNIT_ID", "\"$appOpenId\"")
+}
+
 android {
     namespace = AppConfig.Sample.NAMESPACE
-    compileSdk = Versions.COMPILE_SDK
+    compileSdk {
+        version =
+            release(Versions.COMPILE_SDK) {
+                minorApiLevel = Versions.COMPILE_SDK_MINOR
+            }
+    }
 
     defaultConfig {
         applicationId = AppConfig.Sample.APPLICATION_ID
@@ -52,18 +76,6 @@ android {
         versionCode = AppConfig.Sample.VERSION_CODE
         versionName = AppConfig.Sample.VERSION_NAME
         testInstrumentationRunner = AppConfig.TEST_INSTRUMENTATION_RUNNER
-
-        // AdMob IDs: local.properties → env var → test IDs
-        val admobAppId = adProperty("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
-        val admobBannerId = adProperty("ADMOB_BANNER_AD_UNIT_ID", "ca-app-pub-3940256099942544/9214589741")
-        val admobInterstitialId = adProperty("ADMOB_INTERSTITIAL_AD_UNIT_ID", "ca-app-pub-3940256099942544/1033173712")
-        val admobAppOpenId = adProperty("ADMOB_APP_OPEN_AD_UNIT_ID", "ca-app-pub-3940256099942544/9257395921")
-
-        manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
-        buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
-        buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$admobBannerId\"")
-        buildConfigField("String", "ADMOB_INTERSTITIAL_AD_UNIT_ID", "\"$admobInterstitialId\"")
-        buildConfigField("String", "ADMOB_APP_OPEN_AD_UNIT_ID", "\"$admobAppOpenId\"")
     }
 
     packaging {
@@ -89,7 +101,24 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Debug builds always use Google's sample AdMob IDs, even when real IDs
+            // are set in local.properties or the environment, so no real ads are served.
+            setAdMobIds(
+                appId = testAdMobAppId,
+                bannerId = testBannerAdUnitId,
+                interstitialId = testInterstitialAdUnitId,
+                appOpenId = testAppOpenAdUnitId
+            )
+        }
         release {
+            // AdMob IDs: local.properties → env var → test IDs
+            setAdMobIds(
+                appId = adProperty("ADMOB_APP_ID", testAdMobAppId),
+                bannerId = adProperty("ADMOB_BANNER_AD_UNIT_ID", testBannerAdUnitId),
+                interstitialId = adProperty("ADMOB_INTERSTITIAL_AD_UNIT_ID", testInterstitialAdUnitId),
+                appOpenId = adProperty("ADMOB_APP_OPEN_AD_UNIT_ID", testAppOpenAdUnitId)
+            )
             isMinifyEnabled = true
             isShrinkResources = true
             isJniDebuggable = false
