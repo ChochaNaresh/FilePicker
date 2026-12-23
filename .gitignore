@@ -15,3 +15,7 @@
 .cxx
 local.properties
 /release-keystore.properties
+
+# Signing keys and revocation certificates
+*.gpg
+*.asc
